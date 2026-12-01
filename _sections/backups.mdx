@@ -1,0 +1,16 @@
+## Backups
+
+Two independent layers, both free within the plan:
+
+| Layer | What it is | Protects against | How far back |
+| --- | --- | --- | --- |
+| **1. Point-in-time recovery** | Built into SQLite Durable Objects; nothing to set up | A bad deploy or migration, an accidental bulk delete | Any moment in the last 30 days |
+| **2. Nightly export to R2** | A cron trigger asks the database to write every table as compressed JSON lines to an R2 bucket in the EU | Losing the object itself; a mistake older than you noticed; moving to PostgreSQL | 35 nightly copies, then R2 deletes them automatically |
+
+- **Before a risky deploy**, note the time. Rolling back means restoring the database to just before that time: `getBookmarkForTime()` then `onNextSessionRestoreBookmark()`, run through an ops endpoint. Point-in-time recovery does not work in local development. Practise it on staging.
+- **The export format is the migration format.** The same JSON lines are what you load into PostgreSQL one day, so the backup gets tested every time the migration path is tested.
+- **Restore drill, once a term.** Load last night's export into staging and check the row counts. A backup that has never been restored is only a hope.
+- **Backups and deletion.** Backups also hold the data of people who asked to be deleted. Two rules keep that legal: backups expire (35 days, stated in the privacy notice), and **after any restore, every erasure in the erasure log is applied again** before the app reopens.
+- **What doesn't need a backup.** Code and configuration live in GitHub. Secrets are recreated rather than restored: their *names* are listed in the README, their values never are.
+
+Rules: [BAK-1 to BAK-7](./agent-rules.md#backups).

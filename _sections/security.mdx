@@ -1,0 +1,22 @@
+## Security basics
+
+Most security failures in small apps are a missing check, not clever attacks. These close the common ones:
+
+- **Check permission on the server, every time.** Each domain function takes the signed-in user (the *actor*) and checks that they may do this to that object. Hiding a button in the UI is not access control. **For every endpoint, a test signs in as user A and tries to read or change user B's things,** and must get 403 or 404.
+- **Validate every input** with a Zod schema: body, query, path parameters, with maximum lengths for every string and list. Reject anything unexpected.
+- **Never render user text as HTML.** The frontend shows posts as text. If you add formatting, use a sanitising Markdown renderer. Send a strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and `frame-ancestors 'none'`.
+- **Cross-site requests**: the session cookie is SameSite=Lax, *and* every request that changes something must carry an `Origin` header matching the app's own address.
+- **Rate limits**: Cloudflare's rate-limiting binding allows, for example, 30 writes a minute per user and 10 login attempts a minute per IP address. That stops both abuse and runaway bills.
+- **Secrets** (`ENTRA_CLIENT_SECRET`, `OPS_TOKEN`, any encryption key) live only in Worker secrets and, for local development, a `.dev.vars` file that `.gitignore` excludes. Turn on GitHub secret scanning and push protection. The Cloudflare API token in GitHub can edit Workers and nothing else.
+- **Dependencies**: few, well-known, with the lockfile committed. Dependabot opens update PRs weekly; CI runs `npm audit --audit-level=high`. Each new package needs a reason.
+- **Logs** hold user IDs and what happened, never post content, names, emails, tokens or cookies. Errors return a short message and a request ID, never a stack trace.
+- **Admins** are users with `role = 'admin'`, set through the operations API. Every admin action (removing a post, suspending a user) is written to an audit table.
+
+### If something leaks
+
+1. **Contain**: rotate the exposed secret, end all sessions (delete the session rows), or take the app offline.
+2. **Tell a parent and the school the same day.**
+3. **Within 72 hours**, if students' data may have been exposed, the controller notifies the data protection authority (NAIH in Hungary). If the risk to students is high, the affected students and parents are told too.
+4. Write down what happened, what data, how many people, and what changed, in the breach log in `legal/`.
+
+Rules: [SEC-1 to SEC-12](./agent-rules.md#security).

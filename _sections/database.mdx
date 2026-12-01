@@ -1,0 +1,36 @@
+## The database: SQLite now, PostgreSQL later
+
+**One Durable Object holds the whole database.** A Durable Object is a small server with its own private SQLite database. A single one handles hundreds of requests a second, far beyond what 20 people can generate. One object holding everything is also what one PostgreSQL database looks like, so the eventual move is a straight copy, not a redesign. Don't split data across many objects (say, one per user) unless measurements show you have to.
+
+```ts
+// The only way the Worker reaches the database: the EU copy of the object named "main".
+function database(env: Env) {
+  const eu = env.DB.jurisdiction("eu");
+  return eu.get(eu.idFromName("main"));
+}
+```
+
+The `jurisdiction("eu")` call matters. It makes Cloudflare store and run the database inside the EU, which you will state in the privacy notice.
+
+### Writing SQL that PostgreSQL will also accept
+
+Schema and queries go through Drizzle, and the schema sticks to things both databases do the same way:
+
+| Use | Avoid |
+| --- | --- |
+| IDs as `TEXT` from `crypto.randomUUID()` | `AUTOINCREMENT`, `rowid`, guessable sequential IDs in URLs |
+| Times as `INTEGER` milliseconds since 1970 (UTC), converted in TypeScript | SQLite date functions in queries |
+| Booleans as Drizzle's `integer({ mode: "boolean" })` | Bare `0`/`1` logic scattered in code |
+| `INSERT … ON CONFLICT … DO UPDATE` | `INSERT OR REPLACE` (SQLite-only, and it deletes the old row first) |
+| Real columns and foreign keys | JSON blobs holding fields you will need to query or erase |
+| `lower(x) = lower(?)` for case-insensitive matching | Relying on `LIKE` case rules, which differ between the two |
+
+### Migrations
+
+Drizzle Kit generates numbered SQL migration files, which are committed. The Durable Object applies any pending ones when it starts, inside `blockConcurrencyWhile`, so no request ever sees a half-migrated database. Migrations only move forward. To rename or remove a column, **expand, then contract**: add the new column and deploy; move the code and data over and deploy; drop the old column in a later deploy, and only after asking.
+
+### The test that keeps the PostgreSQL move possible
+
+Write one **Store contract test suite**: a set of tests that take any `Store` and check that it behaves correctly. Today it runs against the SQLite store. On the day you move, you write a `PostgresStore`, run the same suite against it, copy the data across using the backup export format, and point the Worker at PostgreSQL through Cloudflare Hyperdrive. Signs it's time to move: more than a few GB of data, several schools, or reporting queries that SQLite struggles with. That point is far beyond 20 users.
+
+Rules: [DB-1 to DB-11](./agent-rules.md#database).

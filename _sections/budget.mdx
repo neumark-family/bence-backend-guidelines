@@ -1,0 +1,30 @@
+## Staying inside $5 a month
+
+Cloudflare's **Workers Paid** plan costs $5 a month and includes generous allowances. At school scale the app uses a small fraction of them. The estimate below assumes 20 active students making 300 requests each per school day: about 180,000 requests a month.
+
+| Resource | Included per month | Estimate | Share used |
+| --- | --- | --- | --- |
+| Worker requests | 10 million | 180,000 | 2% |
+| Worker CPU time | 30 million ms | about 1 million ms | 3% |
+| Durable Object requests | 1 million | 180,000 | **18%**: the first allowance a careless design uses up |
+| Durable Object duration | 400,000 GB-s | under 330,000 even if never idle | under 83% |
+| SQLite rows read | 25 billion | about 50 million | 0.2% |
+| SQLite rows written | 50 million | about 100,000 | 0.2% |
+| SQLite storage | 5 GB | under 0.5 GB | under 10% |
+| R2 storage (backups, images) | 10 GB free | about 1 GB | 10% |
+| Microsoft sign-in and Graph | Part of the school's Microsoft 365 | none | free, except metered APIs |
+| GitHub Actions | Free for public repos; 2,000 minutes for private | about 100 minutes | 5% or less |
+
+### What actually blows a budget
+
+- **Polling.** If every open page asks "anything new?" every 5 seconds, 20 students for 6 hours a day make about 2.6 million Durable Object requests a month: 2.6 times the allowance, from one design choice. Refresh on user action, poll slowly (60 seconds or more) only while the tab is visible, or use WebSockets with the Durable Object **hibernation API**, which bills each incoming message as one twentieth of a request and puts the object to sleep between messages.
+- **Loops and retry storms.** A frontend bug that refetches ten times a second over a weekend makes 1.7 million requests from a single tab. The rate limits in [Security](#security-basics) cap the damage.
+- **Turning on another product.** Workers AI, Images, Browser Rendering, Logpush and paid Zero Trust seats are each billed separately. The agent asks first.
+
+### Guardrails to set on day one
+
+1. **Spending limits** (Cloudflare dashboard, Billing, Spend Management): set a small limit for Workers and for Durable Objects, for example $2 each above the plan. Cloudflare then blocks new usage instead of billing more. It is not a hard cap (in-flight work and metering delays can overshoot slightly), but it turns a runaway bug into an outage instead of an invoice.
+2. **Billing alerts** by email at 50% and 90% of each allowance.
+3. **The free `workers.dev` address** instead of buying a domain, unless you decide a domain (about $10 a year) is worth it.
+
+Rules: [COST-1 to COST-7](./agent-rules.md#cost).

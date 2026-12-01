@@ -1,0 +1,34 @@
+## Logging in with school Microsoft accounts
+
+Every student already has a Microsoft 365 account, so **the app stores no passwords, sends no verification emails and runs no "forgot password" flow.** It uses "Sign in with Microsoft" (OpenID Connect) against the school's Microsoft Entra ID tenant (Entra ID is the new name for Azure AD). This is the biggest single simplification in these guidelines: identity is the school's job, and the school already does it well.
+
+### What the school's IT admin sets up (once)
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| App registration | **Single tenant**: "Accounts in this organizational directory only" | Only the school's accounts can sign in |
+| Redirect URIs | `https://APP/auth/callback`, plus staging and `http://localhost:8787/auth/callback` | Microsoft only sends people back to these addresses |
+| Permissions | `openid`, `profile` (delegated). Nothing else at first | Enough to know who someone is. Teams permissions come later, one at a time ([next section](#microsoft-teams-and-microsoft-graph)) |
+| Client secret | Created by the admin, given to you once, stored as the Worker secret `ENTRA_CLIENT_SECRET` | Lets the backend redeem login codes. **It expires (at most 24 months): put the date in a calendar.** |
+| Enterprise application: "Assignment required" | **Yes**, assigned to the student groups allowed to use the app | The school decides who's in. Your app needs no allowlist of its own. |
+
+The tenant ID and client ID are not secrets; they go in the Wrangler config as plain variables.
+
+### How the backend does it
+
+1. `GET /auth/login` creates a random `state`, a `nonce` and a PKCE verifier, keeps them in a short-lived, HttpOnly cookie, and redirects to Microsoft.
+2. `GET /auth/callback` checks `state`, exchanges the code for tokens, and **verifies the ID token**: signature against the tenant's published keys, `iss`, `aud` (your client ID), `tid` (the school's tenant), `nonce` and expiry.
+3. The user is found or created by **`tid` + `oid`**, Microsoft's permanent ID for that person in that school. Don't key users by email: addresses can change and be reused.
+4. The backend creates a **session**: 32 random bytes in a `__Host-session` cookie (HttpOnly, Secure, SameSite=Lax). The database stores only a hash of it, with an expiry (7 days idle, 30 days at most). Logging out deletes the row.
+
+Use the small, well-known libraries **`arctic`** (the OAuth flow, with a Microsoft Entra ID provider) and **`jose`** (token verification). Both run on Workers. Don't write cryptography by hand, and don't keep Microsoft's access or refresh tokens unless a Teams feature needs them.
+
+**When a student leaves the school**, the school disables their Microsoft account, so they can't sign in again, and any open session expires within 30 days. Accounts that haven't signed in for **12 months** are erased automatically by the nightly job. Put that rule in the privacy notice.
+
+<Callout variant="warning" title="No back doors">
+
+No "dev login", fake-user header or test bypass in code that can reach production. Tests sign their own ID tokens with a test key that only the test configuration trusts.
+
+</Callout>
+
+Rules: [AUTH-1 to AUTH-9](./agent-rules.md#login).

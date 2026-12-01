@@ -1,0 +1,27 @@
+## Deploying: tests first, then GitHub Actions, never a laptop
+
+The rule is simple: **the only way code reaches production is a merge to `main` that passed CI.** One workflow file has two jobs. `deploy` declares `needs: test`, so it cannot run unless every test passed. Branch protection on `main` stops anyone, the agent included, from merging a pull request with failing checks.
+
+```
+pull request ──► test job: typecheck · lint · unit tests (Node 24) · Worker tests · build
+                     │ all green, and you merge
+                     ▼
+push to main ──► test job again ──► deploy job (environment: production) ──► Cloudflare
+```
+
+How the pieces fit:
+
+- **The test job** runs on every pull request and every push to `main`. Unit tests for `domain/` run under Node 24. Database and HTTP tests run inside Cloudflare's real runtime via `@cloudflare/vitest-pool-workers`, against a real SQLite Durable Object, so the code is tested where it runs. A `wrangler deploy --dry-run` catches build and config mistakes.
+- **The deploy job** runs only on pushes to `main`. It uses the official `cloudflare/wrangler-action`, an API token that can only edit Workers on your account, and a GitHub **environment** called `production` that holds the secret. Pull requests from forks can't read it.
+- **No deploy token on any laptop.** Use `wrangler dev` locally. For the few one-off setup commands (creating the R2 bucket, setting Worker secrets), log in with `wrangler login` and log out afterwards.
+- **A staging Worker** (a second `env` in the Wrangler config, with its own database and only fake data) deploys before production once there are real users. Test Microsoft sign-in and restores there, never on production.
+
+The full workflow file is in [Starter files](./starter-files.md#github-actions-ci-and-deploy).
+
+<Callout variant="tip" title="What the agent should never do to get green">
+
+Skip, delete or weaken a test; mark a check optional; add `continue-on-error`; or deploy by hand "just this once". A red check means the code is wrong or the test is. Either way, a human looks at it.
+
+</Callout>
+
+Rules: [CI-1 to CI-9](./agent-rules.md#tests-ci-and-deploy).

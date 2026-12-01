@@ -1,0 +1,14 @@
+## Keeping a social app safe for students
+
+A social app for teenagers attracts bullying, unkind posts and occasionally something illegal. The features below are part of the product, not extras for later, and they are much easier to build in at the start.
+
+- **Closed membership.** Only the school's assigned Microsoft accounts can sign in, so there are no strangers. Keep it that way: no public profiles, no search engine indexing (`X-Robots-Tag: noindex`), no sign-up from outside the school.
+- **Report, block and mute** on every post, comment and profile. A report goes to a moderation queue; blocking hides the blocker and the blocked person from each other.
+- **Moderators can act.** One or two trusted admins (ideally including a teacher) can hide content, remove it and suspend accounts. Every action is logged, and the person affected is told which rule they broke. The EU Digital Services Act requires both a way to report illegal content and a statement of reasons when content is removed.
+- **Community rules** in plain language, linked from every page, and agreed to on first sign-in.
+- **Start with text.** Images bring the hardest problems: photos of other people, location hidden in the file, and illegal material. If you add them: only JPEG, PNG or WebP; under 5 MB; re-encoded in the browser before upload (which strips the location metadata); and checked on the server, which rejects any file that still carries EXIF metadata. Store them in R2 in the EU.
+- **Direct messages** are where bullying hides. Prefer linking to Teams chat, where the school's existing safeguards apply. If the app gets its own messages, the privacy notice must say who can read them and when (for example, moderators only when a message is reported).
+- **No algorithmic feed, no streaks, no public like counts** to begin with. A reverse-chronological list is cheaper, more predictable and kinder.
+- **Illegal content**: if something that looks like child sexual abuse material ever appears, don't download, forward or screenshot it. Suspend the account, tell a parent and the school immediately, and report it to the police or the national hotline. Then remove it.
+
+Rules: [SAFE-1 to SAFE-8](./agent-rules.md#safety).

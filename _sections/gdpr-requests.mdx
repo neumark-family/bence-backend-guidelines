@@ -1,0 +1,26 @@
+## Answering GDPR requests
+
+Students and parents may ask to **see** their data (Article 15), **take it away** (Article 20), **correct** it (Article 16) or **delete** it (Article 17). The answer is due within **one month**. The app doesn't need a self-service screen for these (an in-app "delete my account" button is still kind). It does need a database the agent can answer from reliably. That reliability comes from one file and one test.
+
+### The PII map
+
+`src/db/pii-map.ts` lists **every table and every column**, saying:
+
+- **what kind of data it is**: `none`, `identifier`, `contact`, `profile`, `content` or `technical`. `special` is forbidden;
+- **whose data it is**: which column holds the user ID, such as `posts.author_id`. Some tables point at two people (a report names the reporter and the reported); list both;
+- **what erasure does**: delete the row, anonymise it (for example, a post in someone else's thread becomes "deleted user"), or keep it, with a reason;
+- **how long it's kept**: for example, "until the account is deleted" or "30 days".
+
+A unit test reads the Drizzle schema and **fails if any column is missing from the map**, or if any column is `special`. So the agent cannot add a column that holds personal data without classifying it. The generic `exportUser(userId)` and `eraseUser(userId)` functions in `db/` are driven by the map, so they keep up with new tables automatically. Contract tests check that after `eraseUser`, no row anywhere still points at that user.
+
+### How the agent serves a request
+
+A Durable Object's database can only be reached through the Worker. So there is one small **operations API** (`/api/ops/*`) with two endpoints, export and erase, both taking a user ID. They are protected by a long random token stored as a Worker secret, rate-limited, and logged in an `ops_log` table that records the action and the user ID, never the data itself. The procedure:
+
+1. **A human checks who is asking.** The safest route is a request sent from the student's own school email, or confirmed through the school.
+2. The agent finds the user ID, calls **export**, and saves the JSON file *outside* every git repository.
+3. A human sends the file to the student securely, for example through school email or Teams, never in a public place.
+4. For erasure: the agent calls **erase**, then confirms that a fresh export comes back empty. The user ID goes in the erasure log so it can be erased again after any backup restore (see [Backups](#backups)).
+5. The request, the date it arrived and the date it was answered go in the `privacy_requests` table.
+
+Rules: [DSR-1 to DSR-8](./agent-rules.md#gdpr-requests).

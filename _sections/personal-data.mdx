@@ -1,0 +1,51 @@
+## Personal data and GDPR
+
+Everything about a student is personal data: their Microsoft account ID, name, email, posts, likes, who they follow, when they log in, and their IP address in logs. GDPR applies to all of it. The good news is that a small app that collects very little has very little to get wrong.
+
+### Who is responsible: settle it with the school first
+
+GDPR calls the person or organisation that decides what data is processed and why the **controller**. The controller is answerable for compliance. Because this app signs students in through the school's Microsoft tenant and reads from Teams with the school's permission, **the school is probably a controller too, and possibly the only one.** That is a good thing: the school already has a data protection officer, already has a legal basis for processing students' data, and already handles parents. Before launch, get these in writing (an email is a start; a one-page agreement is better):
+
+1. who the controller is: the school, your family, or both jointly;
+2. which Microsoft data the app may use, and for what;
+3. who answers data requests from students and parents;
+4. that the school's data protection officer has read the privacy notice.
+
+If the school does not want to be a controller, the responsibility is your family's. Then the age rule below needs a parent-consent step.
+
+### Children
+
+GDPR Article 8 sets the age at which a child can consent to an online service by themselves. Each country picks an age between 13 and 16: **16 in Hungary and Germany**, 15 in France, 14 in Spain and Italy, 13 in Denmark and the UK. Below that age, a parent must consent if the app relies on consent. Two more rules follow:
+
+- the privacy notice must be **written so a 13-year-old understands it**: short sentences, no legal jargon (Article 12);
+- risky features (public profiles, messages from strangers, location, tracking) need extra justification, or should simply not exist.
+
+### Collect less
+
+| Fine to keep | Don't collect |
+| --- | --- |
+| Microsoft object ID and tenant ID (to recognise a login) | Passwords (Microsoft handles login) |
+| A display name or nickname | Birth dates, home addresses, phone numbers |
+| What students post, and the reactions and follows they make | Location, photos' GPS data, contact lists |
+| Coarse timestamps | Health, religion, ethnicity, sexuality, politics (GDPR Article 9 "special category" data) |
+| Security logs without content, kept for 30 days or less | Third-party analytics, ad pixels, fingerprinting |
+
+### The documents the app needs
+
+These live in the app's repository (`legal/`) and the public ones are linked from every page footer:
+
+| Document | Public? | What it is |
+| --- | --- | --- |
+| Privacy notice | Yes, at `/privacy` | What's collected, why, the legal basis, how long it's kept, where it's stored (EU), who else sees it (Cloudflare, Microsoft), students' rights, and who to contact. |
+| Terms and community rules | Yes, at `/terms` | What's not allowed, what happens when rules are broken, and how to report content. |
+| Cookie statement | Yes, in the privacy notice | Only one strictly necessary session cookie, so no cookie banner. Adding analytics changes this. |
+| Contact point | Yes | One email address for privacy requests, abuse reports and authorities (the EU Digital Services Act asks for this). |
+| Record of processing | No | A one-page table: each kind of data, purpose, legal basis, retention, where it's stored. GDPR Article 30. |
+| Retention schedule | No | Generated from the PII map (next section). |
+| Processor list | No | Cloudflare (hosting; its data processing agreement is part of its terms), Microsoft (sign-in and Teams, under the school's agreement), GitHub (code only, never user data). |
+| Short risk assessment (DPIA) | No | Two pages: what could hurt a student (bullying, exposure, a leak) and what the app does about each. GDPR Article 35. Recommended because the users are children. |
+| Breach procedure | No | Who to call, what to switch off, and the 72-hour deadline for telling the data protection authority (NAIH in Hungary). See [Security](#security-basics). |
+
+[Starter files](./starter-files.md#privacy-notice-outline) has an outline of the privacy notice for the agent to fill in.
+
+Rules: [PD-1 to PD-10](./agent-rules.md#personal-data).

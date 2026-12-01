@@ -1,0 +1,30 @@
+## The stack, and why
+
+**"Node.js 24" and "Cloudflare" mean slightly different things here.** Cloudflare Workers do not run Node.js. They run Cloudflare's own JavaScript runtime, and the `nodejs_compat` flag adds most of Node's standard library. Durable Objects exist only on Workers. So the plan has two halves:
+
+| | Where it runs | What that means |
+| --- | --- | --- |
+| **Production** | Cloudflare Workers, with `nodejs_compat` | Use web-standard APIs first: `fetch`, `Request`/`Response`, `URL`, `crypto.subtle`, streams. When you need a Node built-in, import it with the `node:` prefix, and only if Workers supports it. |
+| **Tooling and tests** | Node.js 24 LTS | npm, TypeScript, Wrangler and Vitest all run on Node 24, locally and in CI. `.nvmrc` says `24`. Unit tests for the app's logic run under plain Node. |
+
+Things that never work on Workers: reading or writing files with `fs`, spawning processes, listening on a port, and native addons (packages that compile C++). If the agent reaches for one of these, it is solving the problem the wrong way.
+
+### Layers
+
+The app has three layers, and imports only point downward:
+
+```
+src/
+  worker/     HTTP: routing (Hono), auth check, input validation, response shaping
+  domain/     The app's rules, in plain TypeScript: who may post, what a post is
+  db/         The Store interface, its SQLite implementation, schema, PII map
+    sqlite/   The Durable Object class and Drizzle queries (the only Cloudflare-specific DB code)
+```
+
+- `domain/` imports nothing from Cloudflare, so its tests run on Node 24 in milliseconds and it would survive a move off Cloudflare.
+- `db/` is the only place that knows SQL. Everything above it talks to a `Store` interface, such as `store.posts.create(...)`.
+- **Hono** for routing, because it runs unchanged on Workers and on Node. **Zod** for validating every request. **Drizzle ORM** for queries, because it supports both Durable Object SQLite and PostgreSQL.
+
+**Serve the frontend from the same Worker**, using Workers Static Assets, with `/api/*` going to the backend. Same origin means no CORS setup, cookies that just work, and one login covering both.
+
+Rules: [RT-1 to RT-6, ARCH-1 to ARCH-6](./agent-rules.md#runtime-and-language).

@@ -1,0 +1,15 @@
+import askFirst from '../_data/ask-first.json'
+
+## When the agent must stop and ask
+
+A coding agent is fast, keen and has no sense of consequences. These eight kinds of change always get a human "yes" first: yours, and for anything legal or money-related, a parent's. The agent's instructions list them as the [ASK rules](./agent-rules.md#always-ask-first).
+
+<CardGrid items={askFirst} />
+
+And a few things the agent never does, whoever asks:
+
+- reads production data except to serve an approved GDPR request;
+- puts a student's data in a chat, an issue, a commit, a log or a test fixture. Tests use invented people;
+- commits a secret or prints one;
+- weakens a test or the deploy gate to get a green check;
+- deploys from anywhere but CI.

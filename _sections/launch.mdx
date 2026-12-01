@@ -1,0 +1,27 @@
+## Before the first real user
+
+Work through this list with a parent, and with the school where it says so.
+
+**Agreements**
+
+- [ ] The school has confirmed in writing who the controller is, which Microsoft data the app may use, and who answers data requests.
+- [ ] The school's IT admin has registered the app: single tenant, assignment required, `openid profile` only.
+- [ ] The parental consent question is settled: covered by the school's arrangements, collected by the app, or not needed because every user is over the national age.
+
+**Documents**
+
+- [ ] Privacy notice, terms and community rules are live and linked from every page, and a 13-year-old has read the privacy notice and understood it.
+- [ ] Record of processing, retention schedule, processor list, short risk assessment and breach procedure are in `legal/`.
+- [ ] `legal/microsoft-permissions.md` lists every Graph permission, each approved by the school.
+
+**Engineering**
+
+- [ ] The CI deploy gate works: a pull request with a failing test cannot merge or deploy.
+- [ ] The PII map test passes, and an export and erasure on staging leaves nothing behind.
+- [ ] A point-in-time restore and an R2 restore have both been practised on staging.
+- [ ] The cross-user permission tests cover every endpoint.
+- [ ] Spending limits and billing alerts are set.
+- [ ] The client secret's expiry date is in a calendar.
+- [ ] Report, block and moderation work, and at least one adult has moderator rights.
+
+**Start small.** Launch to a few friends first, then a class, then the year group. Each step is a chance to find what's wrong while few people are affected.

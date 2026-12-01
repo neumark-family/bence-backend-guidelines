@@ -1,0 +1,27 @@
+## Microsoft Teams and Microsoft Graph
+
+The school is willing to allow API access to Teams. That is valuable and also the riskiest thing in this project: one over-broad permission can give the app access to every student's chats and files. Teams data comes through **Microsoft Graph**, and Graph has two kinds of permission:
+
+| | **Delegated** | **Application** |
+| --- | --- | --- |
+| Acts as | The signed-in student | The app itself, with nobody signed in |
+| Can see | Only what that student can already see | Whatever the permission covers, **across the whole school** |
+| Granted by | The student (or the admin on their behalf) | Only a school admin |
+| Use here | **Yes**, one narrow permission per feature | **No**, unless the school explicitly agrees to one specific, written-down exception |
+
+### Rules of thumb
+
+- **Start with features that need no permission at all.** A Teams deep link (`https://teams.microsoft.com/l/chat/0/0?users=…`) opens a chat with a classmate in Teams without any API call. Sending students into Teams for conversation is safer and better than rebuilding chat.
+- **Ask for permissions when they're first needed.** Login asks only for `openid profile`. When a student first opens, say, "my classes", the app asks Microsoft for that one extra delegated permission.
+- **Read live, don't copy.** Fetch from Graph when the page needs it and show it. Anything you store in your database becomes your data to protect, export and erase, and must be in the PII map.
+- **Never request** tenant-wide read permissions for chats, channel messages, mail, files or calendars (for example `Chat.Read.All`, `ChannelMessage.Read.All`, `Mail.Read`, `Files.Read.All`). If a bot genuinely needs to see one team's messages, use Teams **resource-specific consent**: a team owner grants it for that one team only.
+- **Avoid metered APIs.** A few Graph Teams APIs are billed per use (some change-notification and export APIs). Anything that might cost money goes past a human first.
+- **Posting into a channel**: Microsoft has retired the old Office 365 connector webhooks. Use a Workflows webhook that the channel owner creates, and treat its URL as a secret.
+- **Tokens**: if a feature must call Graph when the student isn't actively using the app, it needs a refresh token. That is a credential. Encrypt it at rest (AES-GCM, key in a Worker secret), store it only for students who turned the feature on, and delete it on logout or erasure. Better still, design features that only call Graph while the student is using the app.
+- **Use plain `fetch`** with Zod-validated responses rather than the large Graph SDK. Respect `Retry-After` when Graph throttles you.
+
+### Paperwork for each permission
+
+Keep `legal/microsoft-permissions.md` in the app repo: one row per permission, saying which feature uses it, whether it's delegated, and what data it reads. **The school approves each row before the admin grants it.** The privacy notice lists the Teams data the app uses, in plain words.
+
+Rules: [MS-1 to MS-9](./agent-rules.md#microsoft-teams-and-graph).

@@ -1,0 +1,6 @@
+[
+  { "label": "Monthly budget", "value": "$5", "note": "Workers Paid plan; nothing else billed" },
+  { "label": "Users it must carry", "value": "20+", "note": "one database object handles far more" },
+  { "label": "Restore window", "value": "30 days", "note": "built-in point-in-time recovery" },
+  { "label": "GDPR answer deadline", "value": "1 month", "note": "breaches: 72 hours to the authority" }
+]
