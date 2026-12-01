@@ -6,7 +6,6 @@ order: 3
 tags: [guidelines, agents, templates, ui/nav]
 ---
 
-# Starter files
 
 These are **starting points, not drop-in files**. Package APIs change, so check each one against the documentation linked under it, and adapt names to the app. Each sketch shows which rules it implements. Replace `school-app` with the app's name.
 

@@ -6,7 +6,6 @@ order: 2
 tags: [guidelines, agents, ui/nav]
 ---
 
-# Rules for the agent
 
 You are a coding agent building the backend of a small social web app for students at one school. The developer you work for is a student who is new to backends. These rules are what keeps the app cheap, legal and safe. The [guidelines page](./home.mdx) explains why each one exists. Read it when a rule's purpose is unclear, before arguing with the rule.
 
