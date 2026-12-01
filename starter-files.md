@@ -3,7 +3,7 @@ title: Starter files.
 description: Sketches of the configuration and code the rules ask for, for a coding agent to adapt. Check each against the current docs it links to.
 nav: Starter files
 order: 3
-tags: [guidelines, agents, templates]
+tags: [guidelines, agents, templates, ui/nav]
 ---
 
 # Starter files

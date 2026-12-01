@@ -3,7 +3,7 @@ title: Rules for the agent.
 description: The numbered, testable backend rules a coding agent follows in this project. MUST rules are not optional; SHOULD rules need a written reason to break.
 nav: Rules for the agent
 order: 2
-tags: [guidelines, agents]
+tags: [guidelines, agents, ui/nav]
 ---
 
 # Rules for the agent

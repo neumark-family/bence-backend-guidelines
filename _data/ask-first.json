@@ -3,7 +3,7 @@
   { "title": "A new outside service", "tag": "privacy", "body": "Anything that sends user data off Cloudflare: email senders, analytics, AI/LLM APIs, error trackers, image services. Each one is a new processor to list." },
   { "title": "Anything that can cost money", "tag": "budget", "body": "Enabling a Cloudflare product, raising a limit, a domain, a paid tier, or a design that polls or loops. The budget is $5 a month." },
   { "title": "Destroying or restoring data", "tag": "data", "body": "Dropping a column or table, a restore from backup, erasing a user, bulk edits in production." },
-  { "title": "Who can get in", "tag": "security", "body": "Login method, the Access allowlist, roles and admin rights, anything under auth." },
+  { "title": "Who can get in", "tag": "security", "body": "Login method, sessions, roles and admin rights, which students the school assigns, anything under auth." },
   { "title": "The deploy gate", "tag": "security", "body": "The CI workflow, branch protection, Cloudflare API tokens and secrets. The agent never weakens a check to get green." },
   { "title": "Legal pages", "tag": "legal", "body": "The privacy notice, terms, community rules. Changes are read by a parent before they go live." },
   { "title": "A GDPR request or a breach", "tag": "legal", "body": "The agent prepares the export, erasure or breach note; a human checks the requester's identity and approves." }
