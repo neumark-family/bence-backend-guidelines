@@ -1,0 +1,37 @@
+## The frontend and the API between them
+
+**The frontend is React with TypeScript**, built with Vite and served by the same Worker as the API (Workers Static Assets). The two talk through **a plain REST API described by an OpenAPI document**: a single JSON file that lists every endpoint, its inputs, its outputs and its errors. That file is the contract. Humans read it to see what the backend offers, the frontend gets its types from it, and agents can't quietly change it, because changes show up as a diff in every pull request.
+
+### One source of truth
+
+The API is defined once, in the backend, with Zod schemas through `@hono/zod-openapi`. The same schema validates each request (SEC-3) and produces the OpenAPI document:
+
+```
+Zod schemas + routes ──► request validation at runtime
+        │
+        └─► openapi.json (committed) ──► openapi-typescript ──► typed client in the React app
+```
+
+- `openapi.json` is **committed**. A test regenerates it and fails if it differs, so an API change can't slip past review.
+- The React app calls the API through `openapi-fetch`, typed from `openapi.json`. A renamed field becomes a compile error in the frontend, not a blank screen in production.
+
+### The REST conventions
+
+| Topic | Convention |
+| --- | --- |
+| Paths | Plural nouns under `/api/`: `GET /api/posts`, `POST /api/posts`, `PATCH /api/posts/{id}`, `DELETE /api/posts/{id}` |
+| Bodies | JSON only, camelCase field names |
+| Times | ISO 8601 strings in UTC (`2026-12-01T08:30:00Z`). The database's integer milliseconds stay inside the backend. |
+| IDs | Strings |
+| Lists | Always paginated: `?limit=` (maximum 100) and a `cursor`, answered with `{ "items": [...], "nextCursor": "..." }` |
+| Errors | The right status code (400, 401, 403, 404, 409, 429, 500) and one shape: `{ "error": { "code": "...", "message": "...", "requestId": "..." } }` |
+| Auth | The session cookie; the browser sends it automatically. No tokens in `localStorage`. |
+| Change | Frontend and backend deploy together, so there's no `/v1/`. A field is still added before the old one is removed (expand, then contract), because an open browser tab can hold an older frontend for hours. |
+
+### Frontend rules that protect the backend
+
+- The React app talks **only** to `/api/`. It never calls Microsoft Graph, Cloudflare or any other service directly, so all data access passes through the backend's checks.
+- User text is rendered as text, never with `dangerouslySetInnerHTML` (SEC-4).
+- Everything the frontend hides, the backend still checks. A hidden button is not a permission (SEC-1).
+
+Rules: [API-1 to API-9, FE-1 to FE-7](./agent-rules.md#api).

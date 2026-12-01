@@ -2,7 +2,9 @@ import headline from '../_data/headline.json'
 
 ## The short version
 
+- **Spec first, then an adversarial review, then small tickets, then code.** Every feature is specified as a whole, attacked by a fresh review agent, cut into half-day tickets tracked with Dibber, and shipped in thin slices.
 - **TypeScript on Cloudflare Workers, tested on Node.js 24.** The code is written so it does not care where it runs, which keeps it portable.
+- **A React + TypeScript frontend talks to the backend through a REST API** described by a committed OpenAPI document.
 - **One SQLite database in a Durable Object, kept in the EU.** All database code sits behind one interface, so moving to PostgreSQL later means writing a new implementation of that interface. Nothing else changes.
 - **Deploys happen only from GitHub Actions, and only after the tests pass.** Nobody deploys from a laptop.
 - **Collect as little personal data as possible, and write down everything you do collect.** Every database column is labelled in a PII map that a test checks. That map is what lets the agent answer a GDPR request.

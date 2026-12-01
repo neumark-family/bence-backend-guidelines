@@ -17,8 +17,18 @@ package.json                scripts below; "engines": { "node": ">=24 <25" }
 wrangler.jsonc              Worker, Durable Object, R2, cron, rate limits
 drizzle.config.ts           dialect "sqlite", driver "durable-sqlite"
 drizzle/                    generated migrations (committed)
+vite.config.ts              React + the Cloudflare Vite plugin (frontend and Worker in one dev server)
+openapi.json                the API contract, generated and committed (API-3)
+.dibber/config.json         Dibber settings (WF-1)
+specs/                      one feature spec per file (WF-2)
+specs/reviews/              adversarial review findings (WF-5)
+tickets/                    Dibber tickets, one Markdown file each (WF-7)
 src/
+  client/                   the React app (FE-1, FE-2)
+  client/api.ts             typed API client (FE-3)
+  client/api-types.ts       generated from openapi.json
   worker/index.ts           Hono app, auth middleware, routes, cron handler
+  worker/routes/            one file per resource, defined with @hono/zod-openapi (API-2)
   worker/auth.ts            Microsoft sign-in (arctic + jose), sessions
   domain/                   plain TypeScript rules, tested under Node 24
   db/store.ts               the Store interface
@@ -30,6 +40,7 @@ test/
   store.contract.ts         runs against any Store
   pii-map.test.ts           every column classified
   authz.test.ts             user A cannot touch user B's things
+  openapi.test.ts           generated document equals the committed openapi.json
 legal/                      privacy, terms, processing record, permissions, breach procedure
 .dev.vars                   local secrets (git-ignored)
 ```
@@ -39,11 +50,13 @@ legal/                      privacy, terms, processing record, permissions, brea
 ```json
 {
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "vite",
+    "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "api:types": "openapi-typescript openapi.json -o src/client/api-types.ts"
   }
 }
 ```
@@ -316,6 +329,97 @@ export async function verifyIdToken(env: Env, idToken: string, nonce: string) {
 
 The callback then upserts the user by (`tid`, `oid`) (AUTH-4) and creates the session (AUTH-5).
 
+## A route defined with OpenAPI
+
+Implements API-2, API-6, API-7, SEC-3. Docs: [@hono/zod-openapi](https://github.com/honojs/middleware/tree/main/packages/zod-openapi).
+
+```ts
+// src/worker/routes/posts.ts
+import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { ApiError, cursorQuery } from "./common";
+
+const Post = z.object({
+  id: z.string(),
+  authorId: z.string(),
+  body: z.string().max(2000),
+  createdAt: z.string().openapi({ format: "date-time" }),   // ISO 8601 UTC (API-5)
+}).openapi("Post");
+
+const NewPost = z.object({ body: z.string().min(1).max(2000) }).openapi("NewPost");
+
+const listPosts = createRoute({
+  method: "get",
+  path: "/api/posts",
+  security: [{ session: [] }],                                // API-9
+  request: { query: cursorQuery },                            // limit (max 100) + cursor (API-6)
+  responses: {
+    200: {
+      description: "Newest posts first",
+      content: { "application/json": { schema: z.object({ items: z.array(Post), nextCursor: z.string().nullable() }) } },
+    },
+    401: { description: "Not signed in", content: { "application/json": { schema: ApiError } } },
+  },
+});
+
+const createPost = createRoute({
+  method: "post",
+  path: "/api/posts",
+  security: [{ session: [] }],
+  request: { body: { required: true, content: { "application/json": { schema: NewPost } } } },
+  responses: {
+    201: { description: "Created", content: { "application/json": { schema: Post } } },
+    400: { description: "Invalid input", content: { "application/json": { schema: ApiError } } },
+    401: { description: "Not signed in", content: { "application/json": { schema: ApiError } } },
+    429: { description: "Too many posts", content: { "application/json": { schema: ApiError } } },
+  },
+});
+
+export const posts = new OpenAPIHono<{ Bindings: Env; Variables: { actor: Actor } }>()
+  .openapi(listPosts, async (c) => {
+    const { limit, cursor } = c.req.valid("query");
+    return c.json(await database(c.env).listFeed(c.get("actor"), { limit, cursor }), 200);
+  })
+  .openapi(createPost, async (c) => {
+    const input = c.req.valid("json");                        // already validated against NewPost
+    return c.json(await database(c.env).createPost(c.get("actor"), input), 201);
+  });
+```
+
+The committed document and the test that guards it (API-3). Check that file snapshots work in the Workers test pool; if they don't, run this one test in the Node project.
+
+```ts
+// test/openapi.test.ts
+import { expect, it } from "vitest";
+import { app } from "../src/worker/app";
+
+it("openapi.json matches the routes (API-3)", async () => {
+  const doc = app.getOpenAPI31Document({
+    openapi: "3.1.0",
+    info: { title: "School app API", version: "1" },
+  });
+  // Update deliberately with `npx vitest run -u`, then commit openapi.json with the change.
+  await expect(JSON.stringify(doc, null, 2) + "\n").toMatchFileSnapshot("../openapi.json");
+});
+```
+
+## The typed frontend client
+
+Implements FE-3. Docs: [openapi-typescript and openapi-fetch](https://openapi-ts.dev/openapi-fetch/).
+
+```ts
+// src/client/api.ts. Regenerate api-types.ts with `npm run api:types` after an API change.
+import createClient from "openapi-fetch";
+import type { paths } from "./api-types";
+
+export const api = createClient<paths>({ baseUrl: "/" });   // same origin: the session cookie is sent automatically
+```
+
+```tsx
+// in a component
+const { data, error } = await api.POST("/api/posts", { body: { body: text } });
+if (error) showError(error.error.message);                   // the one error shape (API-7)
+```
+
 ## Privacy notice outline
 
 Implements PD-8. Write it in short, plain sentences, then have a 13-year-old and the school's data protection officer read it.
@@ -331,3 +435,141 @@ Implements PD-8. Write it in short, plain sentences, then have a 13-year-old and
 9. **Your rights**: see, download, correct or delete your data, and complain to the data protection authority (NAIH in Hungary). How to ask, and that we answer within a month.
 10. **Cookies**: one cookie that keeps you signed in. No others.
 11. **Changes to this notice**, and the date it was last updated.
+
+## Feature spec template
+
+Implements WF-2, WF-3. Save as `specs/<feature>.md`.
+
+```markdown
+---
+title: Feature name
+status: draft            # draft | in-review | approved | superseded
+updated: YYYY-MM-DD
+---
+
+## Summary
+Two or three sentences: what students can do, and why it matters.
+
+## This iteration builds
+Which parts are built now, e.g. "the API and data in sections API and Data;
+the screens follow in the next iteration".
+
+## Users and stories
+"As a student, I can …" for each kind of user, moderators and admins included.
+
+## Screens and flows
+Every screen and the steps through it, with empty, loading and error states.
+
+## API
+Each endpoint: method, path, who may call it, request fields, response fields,
+error codes. This becomes the OpenAPI document.
+
+## Data
+Each table and column: type, constraints, whose data it is, PII kind,
+what erasure does, retention. Each migration, and whether it expands or contracts.
+
+## Permissions
+Who may read, create, change and delete each thing, including blocked and
+suspended users, moderators and admins.
+
+## Microsoft 365 and Teams
+Graph permissions needed (delegated or application), what data they read,
+whether it is stored, school approval status. "None" is a valid answer.
+
+## Safety and abuse
+How this feature could be used to hurt someone, and what stops it.
+
+## Personal data and GDPR
+What the privacy notice gains; export and erasure behaviour; anything specific
+to children.
+
+## Cost
+Requests, rows and storage per active student per day; any polling, cron or
+alarm; why it fits the $5 plan.
+
+## Failure cases
+Concurrent edits, retries, partial failures, deleted references, rate limits,
+a deploy in the middle of a request.
+
+## Rollout
+The slices in shipping order, each usable on its own.
+
+## Out of scope
+What this feature deliberately does not do.
+
+## Decisions
+Each key decision: the options considered and why this one won.
+No open questions may remain when tickets are filed.
+```
+
+## Spec review prompt
+
+Implements WF-4, WF-5. Start the reviewer as a **new agent or session with no history** (in Claude Code, a subagent), and give it only this prompt with the feature name filled in.
+
+```text
+You are an adversarial reviewer. You have not seen how this spec was written
+and you are not on its author's side. Your job is to find what will go wrong.
+
+Read specs/FEATURE.md, the other files in specs/ that it mentions or overlaps,
+and the rules at
+https://raw.githubusercontent.com/neumark-family/bence-backend-guidelines/main/agent-rules.md
+Read code only where the spec relies on existing behaviour.
+
+Report every instance of:
+1. Contradictions: within the spec, with other specs, or with the rules
+   (cite the rule ID).
+2. Security holes: missing or wrong permission checks, a student reaching
+   another student's data, abuse paths, trusting the client, missing limits.
+3. Data loss or corruption: races, concurrent edits, multi-step writes that
+   can half-finish, migrations that drop or rewrite data, deletes without
+   recovery, restores.
+4. Compliance risks: personal data missing from the PII map, missing retention
+   or erasure behaviour, Microsoft 365 or Teams data, children, anything the
+   privacy notice would need to say but doesn't.
+5. Gaps: any key decision (data model, API shape, permissions, errors, limits,
+   retention, Microsoft permissions) left vague, implicit or "to be decided",
+   so that whoever implements it would have to decide.
+
+For each finding give: an ID (R1, R2, ...), a severity (blocking, should-fix
+or note), the spec section, what is wrong, a concrete scenario showing why it
+matters, and a suggested fix. "Blocking" means building it as written would
+cause a security, data-loss, compliance or correctness problem, or leaves a key
+decision to the implementer.
+
+Write the findings to specs/reviews/FEATURE-YYYY-MM-DD.md and do not edit the
+spec. If nothing is blocking, say so plainly. Do not invent findings to look
+thorough.
+```
+
+## Ticket review prompt
+
+Implements WF-11. Again a fresh agent with no history.
+
+```text
+You review Dibber tickets before anyone builds them. You have not seen how
+they were written.
+
+Read specs/FEATURE.md, the feature's tickets in tickets/ (its epic and the
+tickets whose parent is that epic), the rules at
+https://raw.githubusercontent.com/neumark-family/bence-backend-guidelines/main/agent-rules.md
+and enough of the code to know what already exists.
+
+For each ticket, check:
+1. Size: about half a day of work for a coding agent plus human review,
+   never more than one day. Propose a split for anything larger, a merge for
+   anything that cannot ship on its own.
+2. Buildable as written: every decision it needs is made in the ticket or the
+   spec; it names the files, endpoints, tables and tests it touches; its exit
+   criteria are commands that will pass; it needs no work that no ticket covers.
+   Would you bet it gets built correctly on the first attempt? If not, why not?
+3. Dependencies: everything it needs is in depends_on, nothing needless is,
+   there are no cycles, and the order ships usable slices at a steady rate with
+   main deployable after every ticket.
+4. Coverage: together the tickets build everything the spec says this
+   iteration builds, including tests, migrations, PII-map, privacy-notice and
+   openapi.json changes.
+
+Report each ticket as OK or list its problems with concrete fixes, then list
+anything in the spec no ticket covers. Finish with the output of
+`npx -y @immediately-run/dibber check`. Do not edit any file.
+```

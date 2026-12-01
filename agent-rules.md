@@ -19,6 +19,21 @@ You are a coding agent building the backend of a small social web app for studen
 
 Concrete files to start from: [Starter files](./starter-files.md).
 
+## Working process
+
+- **WF-1** All work is tracked as [Dibber](https://immediately-run.github.io/dibber/) tickets in `tickets/`. Set the repository up once with `npx -y @immediately-run/dibber init --yes --prefix APP` (choose a short upper-case prefix). Run commands as `npx -y @immediately-run/dibber <command>`, and use the Dibber skills it installs when they are available. `dibber check` MUST pass before you commit a ticket change.
+- **WF-2** Before any backend work on a feature, a feature spec MUST exist at `specs/<feature>.md`, written from the [spec template](./starter-files.md#feature-spec-template). It covers the **whole** feature (screens, API, data, permissions, Microsoft use, safety, cost, failure cases), even when this iteration builds only part of it, and it says which part this iteration builds.
+- **WF-3** A spec MUST make its key decisions. Anything about the data model, API, permissions, personal data, retention or Microsoft permissions left as "TBD", "decide during implementation" or an open question blocks ticketing.
+- **WF-4** When a spec is created or significantly modified, start an adversarial review agent **with a fresh context**. Significant means: a new or changed endpoint, table, column holding personal data, permission or Microsoft permission, or a reversed decision. Give the reviewer only the spec, related specs, this page, and the [spec review prompt](./starter-files.md#spec-review-prompt). Never give it your conversation or your own assessment.
+- **WF-5** The reviewer looks for contradictions (within the spec, with other specs, with these rules), security holes, data loss or corruption risks, compliance risks (GDPR, children, Microsoft data) and gaps that would defer a key decision to implementation. It writes findings, each marked `blocking`, `should-fix` or `note`, to `specs/reviews/<feature>-<YYYY-MM-DD>.md`.
+- **WF-6** Resolve every finding by changing the spec or by a written reply under the finding. Review again until no `blocking` finding remains. If a third round still has blocking findings, stop: ASK.
+- **WF-7** Only after the spec review passes, file tickets with `dibber new` for all the work this iteration builds. Each ticket SHOULD be half a day of work and MUST be at most one day; split anything larger. Group a feature's tickets under one `type: epic` ticket using `parent`.
+- **WF-8** Dependencies between tickets MUST be in the `depends_on` frontmatter list (prose alone is invisible to `dibber list --ready`). No cycles.
+- **WF-9** Order tickets (dependencies, then `order`) as thin vertical slices that ship at a steady rate. Every merged ticket leaves `main` green and deployable, and a user-facing part stays unreachable until its slice is complete. The first slices SHOULD be usable end to end.
+- **WF-10** Each ticket body has `### Why`, `### What to build`, `### Tests` and `### Exit criteria` (checkboxes, each a command that passes), and a `**Spec:**` line linking the spec section it implements.
+- **WF-11** Before implementation starts, a fresh review agent checks the tickets with the [ticket review prompt](./starter-files.md#ticket-review-prompt): size (half a day preferred, one day maximum), buildable exactly as written with high probability, dependencies complete and correct. Fix and re-check until it passes.
+- **WF-12** Implement one ticket per branch and pull request: pick from `dibber list --ready`, run `dibber claim <id>`, build it with its tests, and run `dibber done <id> --pr <url>` in the same PR. If building shows the spec is wrong, fix the spec first; a significant change goes back to WF-4.
+
 ## Runtime and language
 
 - **RT-1** The backend MUST be TypeScript in `strict` mode, ES modules only.
@@ -37,6 +52,28 @@ Concrete files to start from: [Starter files](./starter-files.md).
 - **ARCH-5** The frontend is served by the same Worker (Workers Static Assets). API routes live under `/api/`.
 - **ARCH-6** SHOULD keep dependencies few. Each new runtime dependency needs one line in the PR saying why the platform or existing code can't do it.
 
+## API
+
+- **API-1** The frontend and backend communicate through a REST API under `/api/`, JSON in and out. The only exception is the `/auth/*` login redirects.
+- **API-2** Every endpoint is defined with `@hono/zod-openapi` (`createRoute` with Zod schemas for path, query, body and **every** response, errors included). No route is registered outside it.
+- **API-3** The OpenAPI 3.1 document is committed as `openapi.json`. A test regenerates it and fails on any difference, so every API change shows in the PR diff.
+- **API-4** Paths are plural nouns (`/api/posts/{id}`). `GET` has no side effects, `POST` creates, `PATCH` partially updates, `DELETE` deletes.
+- **API-5** Field names are camelCase, IDs are strings, and times are ISO 8601 UTC strings.
+- **API-6** Every list is paginated: `limit` (default 20, maximum 100) and an opaque `cursor`. The response is `{ "items": [...], "nextCursor": "..." }`.
+- **API-7** Errors use the correct status code and one shape, `{ "error": { "code", "message", "requestId" } }`, where `code` is a stable machine-readable string.
+- **API-8** Removing or renaming a field takes at least two deploys (expand, then contract), because open tabs run the previous frontend.
+- **API-9** Every endpoint declares its security scheme in the document: the session cookie, or the bearer token for `/api/ops/*`.
+
+## Frontend
+
+- **FE-1** The frontend is React with TypeScript in `strict` mode, built with Vite, and served by the Worker's static assets.
+- **FE-2** Frontend code lives in `src/client/` and MUST NOT import from `src/worker/`, `src/domain/` or `src/db/`.
+- **FE-3** The frontend calls the API only through an `openapi-fetch` client typed by `openapi-typescript` from the committed `openapi.json`. No hand-written `fetch` calls to `/api/`. Regenerate the types in the same PR as the API change.
+- **FE-4** The browser talks only to the app's own origin: no direct calls to Microsoft Graph, Cloudflare or other services, and no third-party scripts, fonts or CDNs at runtime (each would send students' IP addresses elsewhere). Bundle what you need.
+- **FE-5** No tokens or personal data in `localStorage`, `sessionStorage` or IndexedDB. The session cookie is the only credential.
+- **FE-6** User content is rendered as text (SEC-4), and every piece of it has a report action (SAFE-2).
+- **FE-7** SHOULD use semantic HTML with labelled controls that work by keyboard, and SHOULD test components with logic using Vitest and Testing Library.
+
 ## Database
 
 - **DB-1** The database is one SQLite-backed Durable Object class, `Database`, declared with `new_sqlite_classes` in the Wrangler migrations.
@@ -54,7 +91,7 @@ Concrete files to start from: [Starter files](./starter-files.md).
 ## Tests, CI and deploy
 
 - **CI-1** `npm test` runs all tests. Unit tests for `src/domain/` run under Node 24. Database and HTTP tests run in the Workers runtime with `@cloudflare/vitest-pool-workers`, following Cloudflare's current "Testing Durable Objects" guide for configuration.
-- **CI-2** The CI workflow runs on every pull request and every push to `main`, and its `test` job runs: `npm ci`, typecheck (`tsc --noEmit`), lint, `npm test`, and `wrangler deploy --dry-run`.
+- **CI-2** The CI workflow runs on every pull request and every push to `main`, and its `test` job runs: `npm ci`, typecheck (`tsc --noEmit`), lint, `npm test`, `npm run build` (the frontend), and `wrangler deploy --dry-run`.
 - **CI-3** The `deploy` job MUST have `needs: test`, run only on push to `main`, use the `production` GitHub environment, and deploy with `cloudflare/wrangler-action`.
 - **CI-4** Deploys happen only from CI. MUST NOT run `wrangler deploy` against production from a local machine.
 - **CI-5** `main` is protected: pull requests only, the `test` check required, no force-push.
@@ -167,13 +204,14 @@ Stop and get an explicit "yes" before you:
 4. **ASK-access**: change login, sessions, roles or Microsoft permissions (AUTH-9, MS-1, MS-2, MS-4);
 5. **ASK-gate**: change the CI workflow, branch protection, API tokens or secrets (CI-8);
 6. **ASK-legal**: change the privacy notice, terms or other legal documents (PD-9);
-7. **ASK-scope**: build image uploads, private messaging, or shard the database (SAFE-6, SAFE-7, DB-2).
+7. **ASK-scope**: build image uploads, private messaging, or shard the database (SAFE-6, SAFE-7, DB-2);
+8. **ASK-stuck**: continue after a third spec review round that still has blocking findings (WF-6).
 
-Never, whoever asks: read production data outside an approved GDPR request; put a real student's data anywhere but the production database and approved export files; commit or print a secret; weaken a test or the deploy gate; deploy from anywhere but CI.
+Never, whoever asks: start building before the spec review and the ticket review have passed (WF-7, WF-11); read production data outside an approved GDPR request; put a real student's data anywhere but the production database and approved export files; commit or print a secret; weaken a test or the deploy gate; deploy from anywhere but CI.
 
 ## Adding these rules to an app repository
 
-Put this in the app repository's `AGENTS.md` (and a `CLAUDE.md` containing `@AGENTS.md`, for Claude Code):
+First run `npx -y @immediately-run/dibber init --yes --prefix APP` (WF-1). It creates `AGENTS.md`, a `CLAUDE.md` pointing to it, and the Dibber skills. Then add this to `AGENTS.md`:
 
 ```markdown
 # Backend rules
@@ -182,6 +220,9 @@ This project follows the backend guidelines at
 https://github.com/neumark-family/bence-backend-guidelines
 Before any backend change, read `agent-rules.md` there:
 https://raw.githubusercontent.com/neumark-family/bence-backend-guidelines/main/agent-rules.md
+Every feature follows WF-1 to WF-12: spec in specs/, adversarial review
+by a fresh agent, half-day Dibber tickets reviewed by a fresh agent, then
+one ticket per pull request.
 Cite rule IDs (e.g. DB-3, AUTH-5) in commits and PR descriptions.
 Anything marked ASK needs an explicit yes from me first.
 ```

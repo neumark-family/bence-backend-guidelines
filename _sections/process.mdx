@@ -1,0 +1,34 @@
+## How work gets done: spec, review, tickets, build
+
+Coding agents are good at building what they are told and bad at noticing what nobody told them. Most expensive mistakes (a privacy hole, a table that can't be erased, a feature that needs a permission the school won't give) are decided *before* any code is written. So every piece of backend work goes through four steps, and the agent does not skip any of them.
+
+```
+ 1. Feature spec ──► 2. Adversarial review ──► 3. Tickets + ticket review ──► 4. Build, one ticket at a time
+      ▲                    │ findings                                              │
+      └────────────────────┘ fix the spec, review again                            └─► ships every few tickets
+```
+
+**1. Write the feature spec.** One file per feature in `specs/`, using the [spec template](./starter-files.md#feature-spec-template). It describes the **whole feature**: screens, API, data, permissions, Teams use, abuse cases, cost. This holds even when this iteration only builds the backend part; a backend built for half a feature gets rebuilt when the other half arrives. A short "This iteration builds" line says which part comes now. The spec makes every key decision. "We'll figure it out when coding" is the thing it exists to prevent.
+
+**2. Have it attacked.** When a spec is new or has changed significantly, the agent starts a **separate review agent with a fresh context**: it sees the spec and these rules, not the conversation that produced them, so it shares none of the author's blind spots. It hunts for:
+
+- contradictions inside the spec, or with other specs and these rules;
+- security holes: missing permission checks, a student seeing another's data, abuse paths;
+- data loss or corruption: races, migrations, deletes without backups;
+- compliance risks: personal data not in the PII map, missing retention, Teams data, children;
+- **gaps that would push a key decision into implementation**.
+
+The findings go in a review file. The spec author fixes each one or answers it in writing, and the review runs again until nothing serious is left. If a third round still finds serious problems, the agent stops and asks you.
+
+**3. Cut it into tickets, then have the tickets checked.** Work is tracked with [Dibber](https://immediately-run.github.io/dibber/): one Markdown file per ticket in `tickets/`, so the plan lives in git next to the code. Each ticket:
+
+- is **half a day of work, one day at most**. If it is bigger, it gets split;
+- names the tickets it needs in its `depends_on` frontmatter, not just in prose, so `dibber list --ready` shows the right next step;
+- has exit criteria that are commands which pass, such as a test file that runs green;
+- links to the spec section it implements.
+
+Order the tickets as **thin slices that each ship**. For example: "post a text message and see it in the feed" ships before "edit a post", which ships before "reactions". `main` stays deployable after every ticket, and you see progress every few days instead of one big bang after a month. Then a **fresh review agent** reads the tickets and checks three things: is each one really half a day to a day; could it be built exactly as written without guessing; are the dependencies right.
+
+**4. Build.** The agent takes the next ready ticket (`dibber list --ready`, then `dibber claim`), builds it with its tests on a branch, opens a pull request, and closes the ticket (`dibber done`) in the same PR. One ticket, one PR. If building shows the spec was wrong, the agent fixes the spec first, and a significant change goes back through review.
+
+Rules: [WF-1 to WF-12](./agent-rules.md#working-process).
