@@ -1,8 +1,12 @@
 {
-  "opensWith": { "task": "open-wiki", "version": "1.0" },
+  "opensWith": {
+    "task": "open-wiki",
+    "version": "1.0"
+  },
   "kind": "wiki",
   "components": {
     "StatTiles": "./components/StatTiles.tsx",
-    "CardGrid": "./components/CardGrid.tsx"
+    "CardGrid": "./components/CardGrid.tsx",
+    "ArchitectureDiagram": "./components/ArchitectureDiagram.tsx"
   }
 }

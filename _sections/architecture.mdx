@@ -1,0 +1,23 @@
+## Architecture at a glance
+
+The whole system on one page. Students only ever talk to Cloudflare and to Microsoft's sign-in page. Everything else (the database, uploaded images, backups, Teams data) sits behind the Worker, which checks every request.
+
+<ArchitectureDiagram />
+
+| # | From → to | What travels | Notes |
+| --- | --- | --- | --- |
+| 1 | Browser → Static Assets | HTML, JavaScript, CSS, app images | Served by Cloudflare without running the Worker; free; cached by browsers (ASSET-1 to ASSET-3) |
+| 2 | Browser ↔ Worker | REST calls to `/api/*` with the session cookie; `/auth/*` login steps | JSON in and out, described by `openapi.json` (API-1 to API-9) |
+| 3 | Browser ↔ Entra ID | The Microsoft sign-in page, then a redirect back with a one-time code | The app never sees a password (AUTH-1) |
+| 4 | Worker → Entra ID | Exchanges the code; fetches the keys that verify the ID token | Only the school's tenant is accepted (AUTH-3) |
+| 5 | Worker → Teams (Graph) | Delegated reads such as the student's classes or photo, only when a feature needs them | Read live, not copied; each permission approved by the school (MS-1 to MS-9) |
+| 6 | Worker → Database | One RPC call per use case, such as `createPost` or `listFeed` | One Durable Object with SQLite, pinned to the EU (DB-1 to DB-3) |
+| 7 | Worker ↔ R2 media | Uploaded images in, permission-checked images out | Private bucket, EU; only if uploads are approved (ASSET-6 to ASSET-9) |
+| 8 | Cron trigger → Worker | A nightly wake-up | Runs the backup and the retention clean-up (BAK-2, PD-10) |
+| 9 | Database → R2 backups | Every table as compressed JSON lines | Kept 35 days; also the format for a future PostgreSQL move (BAK-2 to BAK-4) |
+| 10 | GitHub Actions → Worker | A new version of the code | Only after the tests pass (CI-3) |
+| 11 | Browser → Teams | A deep link that opens a chat in Teams itself | No API and no permission needed (MS-9) |
+
+Two connections are deliberately **missing**: the browser never calls Microsoft Graph, R2 or the database directly (FE-4), and nothing in the diagram talks to any service outside Cloudflare and Microsoft (PD-7).
+
+**Where caching happens.** R2 is storage, not a cache. App files are cached in Cloudflare's network and in each browser for a year (ASSET-3). API responses and uploaded images are cached only in the student's own browser, never in a shared cache (ASSET-7).

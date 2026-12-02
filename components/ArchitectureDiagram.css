@@ -1,0 +1,78 @@
+.rpt-arch {
+  margin: 1.5em 0;
+}
+.rpt-arch__scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-shape);
+  background: var(--panel);
+  padding: 8px;
+}
+.rpt-arch__scroll svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+}
+.rpt-arch__group {
+  fill: var(--wash);
+  stroke: var(--line-2);
+  stroke-dasharray: 5 4;
+}
+.rpt-arch__group-label {
+  font-family: var(--mono);
+  font-size: 12px;
+  fill: var(--ink-3);
+  letter-spacing: .04em;
+}
+.rpt-arch__box {
+  fill: var(--panel-2);
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+.rpt-arch__box--strong {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.rpt-arch__name {
+  font-family: var(--disp);
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.rpt-arch__note {
+  font-family: var(--sans);
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+.rpt-arch__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+.rpt-arch__line--muted {
+  stroke: var(--ink-3);
+  stroke-dasharray: 6 5;
+}
+.rpt-arch__head {
+  fill: var(--accent);
+}
+.rpt-arch__head--muted {
+  fill: var(--ink-3);
+}
+.rpt-arch__badge {
+  fill: var(--panel);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.rpt-arch__badge-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.rpt-arch__caption {
+  font-size: .85em;
+  color: var(--ink-3);
+  margin-top: 6px;
+}
