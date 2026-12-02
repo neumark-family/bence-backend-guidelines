@@ -27,6 +27,8 @@ src/
   client/                   the React app (FE-1, FE-2)
   client/api.ts             typed API client (FE-3)
   client/api-types.ts       generated from openapi.json
+  client/assets/            app images, imported from components (ASSET-1)
+public/_headers             caching rules copied into the build output (ASSET-3)
   worker/index.ts           Hono app, auth middleware, routes, cron handler
   worker/routes/            one file per resource, defined with @hono/zod-openapi (API-2)
   worker/auth.ts            Microsoft sign-in (arctic + jose), sessions
@@ -419,6 +421,51 @@ export const api = createClient<paths>({ baseUrl: "/" });   // same origin: the 
 const { data, error } = await api.POST("/api/posts", { body: { body: text } });
 if (error) showError(error.error.message);                   // the one error shape (API-7)
 ```
+
+## Static file caching headers
+
+Implements ASSET-3. Vite copies `public/` into the build output, and Workers Static Assets reads `_headers` from there. Docs: [Static Assets headers](https://developers.cloudflare.com/workers/static-assets/headers/).
+
+```text
+# public/_headers
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/index.html
+  Cache-Control: no-cache
+
+/
+  Cache-Control: no-cache
+```
+
+## Serving an uploaded image
+
+Implements ASSET-7. Docs: [R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/).
+
+```ts
+// src/worker/routes/media.ts (excerpt; define it with createRoute like the other routes, API-2)
+media.openapi(getMedia, async (c) => {
+  const { id } = c.req.valid("param");
+  // The domain layer checks the same permission as the post the image belongs to.
+  const ref = await database(c.env).mediaForViewer(c.get("actor"), id);
+  if (!ref) return c.json({ error: { code: "not_found", message: "Not found", requestId: c.get("requestId") } }, 404);
+
+  const object = await c.env.MEDIA.get(ref.key, { onlyIf: c.req.raw.headers });
+  if (!object) return c.json({ error: { code: "not_found", message: "Not found", requestId: c.get("requestId") } }, 404);
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);          // content type stored at upload
+  headers.set("etag", object.httpEtag);
+  headers.set("cache-control", "private, max-age=3600");
+  headers.set("x-content-type-options", "nosniff");
+  // With onlyIf, R2 omits the body when the browser's copy is still current.
+  return "body" in object && object.body
+    ? new Response(object.body, { headers })
+    : new Response(null, { status: 304, headers });
+});
+```
+
+This needs a second R2 binding in `wrangler.jsonc`, `{ "binding": "MEDIA", "bucket_name": "school-app-media", "jurisdiction": "eu" }`, kept separate from `BACKUPS` so each bucket can have its own lifecycle rule.
 
 ## Privacy notice outline
 

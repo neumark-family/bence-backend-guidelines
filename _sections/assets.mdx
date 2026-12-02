@@ -1,0 +1,33 @@
+## Images and static files
+
+There are two kinds of image, and they take different paths:
+
+| | **App images** | **Images users upload** |
+| --- | --- | --- |
+| Examples | Logo, icons, illustrations, the favicon | Photos in posts (only once the feature is approved, SAFE-6) |
+| Stored in | The frontend build, served by **Workers Static Assets** | A **private R2 bucket** in the EU |
+| Served by | Cloudflare directly; your Worker never runs | A Worker route that checks permissions first |
+| Cost | Static file requests are free and unlimited | R2 downloads are free; storage and operations fit the free allowance |
+| Cached | By browsers for a year (the file name changes when the file does) | Only in the student's own browser, never in Cloudflare's shared cache |
+
+### App images
+
+- **Import them from React code** (`import logo from "./logo.svg"`). Vite adds a content hash to the file name (`logo-3f9a1c.svg`), so a changed image always gets a new URL and the browser can cache the old one forever.
+- **Keep the Worker out of the way.** Static files reach your Worker only if they match `run_worker_first`, which lists just `/api/*` and `/auth/*`. Every other file is served straight from Cloudflare, free.
+- **Set the caching headers.** Cloudflare's default makes browsers re-check every file on every visit. A `_headers` file in the build output fixes that: hashed files are cached for a year, `index.html` is always re-checked. See [Starter files](./starter-files.md#static-file-caching-headers).
+- **Pick light formats.** SVG for icons and logos; WebP or AVIF for pictures, no larger than they appear on screen. Give every image `width`, `height` and real alt text, and put `loading="lazy"` on images below the fold.
+- **Everything comes from your own domain.** No images hotlinked from other sites, no image CDNs, no web fonts from Google: each one would send students' IP addresses to someone else (FE-4).
+
+### Images users upload
+
+- **The bucket is private.** Don't enable public access or the `r2.dev` address. A public bucket skips every permission check: anyone holding a link could see a student's photo, and links get shared.
+- **Every image goes through the Worker**, at `GET /api/media/{id}`. The route checks the session and the same permission as the post the image belongs to (blocked users included), then streams the file from R2.
+- **Cache privately.** `Cache-Control: private, max-age=3600` with an ETag lets the student's browser keep a copy, while Cloudflare's shared cache never stores one.
+- **Resize in the browser before uploading.** The app re-encodes each photo into a full-size version (around 1600 px) and a thumbnail (around 400 px). That keeps uploads small, removes the hidden location data, and means no paid image service is needed. Cloudflare Images can resize on the server, but it is billed separately (COST-1).
+- **Check on the server anyway.** Type, size and missing EXIF data are all verified when the file arrives (SAFE-6). The file gets a random key, never the uploader's file name. Images are part of the PII map, are exported with the student's data, and are deleted from R2 when the post or account is erased.
+
+### Profile photos from Microsoft 365
+
+The browser can't load these directly: it would need a Microsoft token and would talk to Microsoft itself. The backend fetches the photo with the signed-in student's delegated token and passes it on, cached privately for a day. A student's own photo needs `User.Read`; classmates' photos need `User.ReadBasic.All`, which needs the school's approval (MS-4). Initials in a coloured circle need no permission at all, and are a fine first version.
+
+Rules: [ASSET-1 to ASSET-10](./agent-rules.md#images-and-static-files).

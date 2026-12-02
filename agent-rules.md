@@ -74,6 +74,19 @@ Concrete files to start from: [Starter files](./starter-files.md).
 - **FE-6** User content is rendered as text (SEC-4), and every piece of it has a report action (SAFE-2).
 - **FE-7** SHOULD use semantic HTML with labelled controls that work by keyboard, and SHOULD test components with logic using Vitest and Testing Library.
 
+## Images and static files
+
+- **ASSET-1** Images that ship with the app are imported from frontend code so Vite gives them content-hashed file names, and are served by Workers Static Assets.
+- **ASSET-2** `run_worker_first` lists only `/api/*` and `/auth/*`. Static files MUST NOT be routed through the Worker.
+- **ASSET-3** A `_headers` file in the build output sets `Cache-Control: public, max-age=31536000, immutable` on hashed files and `no-cache` on `index.html`.
+- **ASSET-4** Use SVG for icons and logos and WebP or AVIF for pictures, sized for display. Every `img` has `width`, `height` and alt text; images below the fold use `loading="lazy"`.
+- **ASSET-5** Every image and font is served from the app's own origin (FE-4). No hotlinking and no image CDNs.
+- **ASSET-6** Uploaded files live in the private EU R2 bucket. MUST NOT enable public bucket access or the `r2.dev` address.
+- **ASSET-7** Uploaded images are served only through `GET /api/media/{id}`, which checks the session and the same permission as the content the image belongs to, and responds with `Cache-Control: private` and an ETag.
+- **ASSET-8** The browser resizes and re-encodes photos before upload (full size about 1600 px, thumbnail about 400 px). The server still enforces type, size and no-EXIF (SAFE-6) and stores each file under a random key, never the uploader's file name.
+- **ASSET-9** Uploaded images are listed in the PII map, included in `exportUser`, and deleted from R2 by `eraseUser` and when their post is deleted. A contract test checks that no R2 object outlives its post.
+- **ASSET-10** Microsoft 365 profile photos are fetched by the backend with the student's delegated token and served through the app, never loaded by the browser from Microsoft. Classmates' photos need `User.ReadBasic.All`, which is an ASK (MS-4).
+
 ## Database
 
 - **DB-1** The database is one SQLite-backed Durable Object class, `Database`, declared with `new_sqlite_classes` in the Wrangler migrations.
@@ -180,7 +193,7 @@ Concrete files to start from: [Starter files](./starter-files.md).
 - **SAFE-3** Users can block and mute. Blocking hides each user from the other everywhere.
 - **SAFE-4** Admins can hide and remove content and suspend accounts. The affected user is told which rule was broken.
 - **SAFE-5** Users accept the community rules at first sign-in. The acceptance date is stored.
-- **SAFE-6** Text only until image uploads are an approved feature (ASK). When added: JPEG, PNG or WebP only; 5 MB maximum; re-encoded in the browser; the server rejects files that still contain EXIF metadata; stored in the EU R2 bucket.
+- **SAFE-6** Text only until image uploads are an approved feature (ASK). When added: JPEG, PNG or WebP only; 5 MB maximum; re-encoded in the browser; the server rejects files that still contain EXIF metadata; stored in the EU R2 bucket and served as ASSET-6 to ASSET-9 describe.
 - **SAFE-7** SHOULD NOT build private messaging. Link to Teams chat instead. Building it is an ASK.
 - **SAFE-8** SHOULD NOT add algorithmic ranking, streaks or public popularity counts. Feeds are reverse-chronological.
 
