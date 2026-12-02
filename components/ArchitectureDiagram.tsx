@@ -17,12 +17,12 @@ interface BoxProps {
 
 function Box({ x, y, w, h, lines, strong }: BoxProps) {
   const cx = x + w / 2;
-  const first = y + h / 2 - ((lines.length - 1) * 17) / 2 + 5;
+  const first = y + h / 2 - ((lines.length - 1) * 19) / 2 + 5;
   return (
     <g>
       <rect className={strong ? 'rpt-arch__box rpt-arch__box--strong' : 'rpt-arch__box'} x={x} y={y} width={w} height={h} rx={8} />
       {lines.map((t, i) => (
-        <text key={t} className={i === 0 ? 'rpt-arch__name' : 'rpt-arch__note'} x={cx} y={first + i * 17} textAnchor="middle">
+        <text key={t} className={i === 0 ? 'rpt-arch__name' : 'rpt-arch__note'} x={cx} y={first + i * 19} textAnchor="middle">
           {t}
         </text>
       ))}
@@ -33,7 +33,7 @@ function Box({ x, y, w, h, lines, strong }: BoxProps) {
 function Badge({ x, y, n }: { x: number; y: number; n: number }) {
   return (
     <g>
-      <circle className="rpt-arch__badge" cx={x} cy={y} r={11} />
+      <circle className="rpt-arch__badge" cx={x} cy={y} r={12} />
       <text className="rpt-arch__badge-text" x={x} y={y + 4} textAnchor="middle">
         {n}
       </text>
@@ -66,12 +66,12 @@ export default function ArchitectureDiagram() {
           <rect className="rpt-arch__group" x={210} y={40} width={410} height={540} rx={12} />
           <text className="rpt-arch__group-label" x={226} y={62}>Cloudflare · Workers Paid · EU data</text>
           <rect className="rpt-arch__group" x={650} y={150} width={230} height={240} rx={12} />
-          <text className="rpt-arch__group-label" x={666} y={172}>Microsoft 365 · school</text>
+          <text className="rpt-arch__group-label" x={666} y={172}>Microsoft 365</text>
 
           {/* connections (drawn first so boxes sit on top) */}
           <path className="rpt-arch__line" d="M95 190 V110 H240" markerEnd="url(#rpt-arch-head)" />
           <path className="rpt-arch__line" d="M170 240 H240" markerStart="url(#rpt-arch-head)" markerEnd="url(#rpt-arch-head)" />
-          <path className="rpt-arch__line" d="M60 190 V20 H765 V190" markerStart="url(#rpt-arch-head)" markerEnd="url(#rpt-arch-head)" />
+          <path className="rpt-arch__line" d="M60 190 V20 H850 V190" markerStart="url(#rpt-arch-head)" markerEnd="url(#rpt-arch-head)" />
           <path className="rpt-arch__line" d="M420 215 H670" markerEnd="url(#rpt-arch-head)" />
           <path className="rpt-arch__line" d="M420 265 H635 V335 H670" markerEnd="url(#rpt-arch-head)" />
           <path className="rpt-arch__line" d="M360 290 V375 H450" markerEnd="url(#rpt-arch-head)" />

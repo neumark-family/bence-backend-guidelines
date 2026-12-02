@@ -15,13 +15,13 @@
   height: auto;
 }
 .rpt-arch__group {
-  fill: var(--wash);
+  fill: var(--bg);
   stroke: var(--line-2);
   stroke-dasharray: 5 4;
 }
 .rpt-arch__group-label {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13px;
   fill: var(--ink-3);
   letter-spacing: .04em;
 }
@@ -36,13 +36,13 @@
 }
 .rpt-arch__name {
   font-family: var(--disp);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
   fill: var(--ink);
 }
 .rpt-arch__note {
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 13.5px;
   fill: var(--ink-2);
 }
 .rpt-arch__line {
@@ -67,7 +67,7 @@
 }
 .rpt-arch__badge-text {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   fill: var(--ink);
 }
